@@ -1,0 +1,23 @@
+{
+  "name": "orbit-forge",
+  "version": "1.0.0",
+  "description": "Interactive N-body gravitational physics simulator and orbital mechanics laboratory with symplectic integration, live trajectory prediction, and Keplerian telemetry.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/dev-server.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/physics.js && node --check src/presets.js && node --check src/renderer.js && node --check src/app.js && node --check scripts/dev-server.js"
+  },
+  "keywords": [
+    "physics",
+    "n-body",
+    "orbital-mechanics",
+    "simulation",
+    "canvas",
+    "astronomy",
+    "verlet-integration",
+    "visualization"
+  ],
+  "author": "ABHISHEK VP",
+  "license": "MIT"
+}

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OrbitForge — N-Body Gravitational Physics Sandbox</title>
+    <meta
+      name="description"
+      content="Interactive N-body gravitational physics simulator with symplectic Verlet integration, live orbital trajectory prediction, and real-time Keplerian telemetry."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-glyph" aria-hidden="true">
+            <span class="orbit-ring"></span>
+            <span class="orbit-core"></span>
+          </div>
+          <div>
+            <h1>OrbitForge</h1>
+            <span class="brand-sub">N-Body Mechanics Lab</span>
+          </div>
+        </div>
+
+        <div class="preset-strip" id="preset-strip" role="tablist" aria-label="Orbital presets"></div>
+
+        <div class="transport-controls">
+          <button id="btn-play" class="btn btn-primary" title="Play / Pause (Space)">Pause</button>
+          <button id="btn-step" class="btn" title="Advance one frame (.)">Step</button>
+          <button id="btn-reset" class="btn" title="Reset current preset (R)">Reset</button>
+          <label class="speed-control" title="Simulation time warp">
+            <span>Warp</span>
+            <input id="speed-slider" type="range" min="0.25" max="6" step="0.25" value="1" />
+            <span id="speed-value" class="mono">1.00×</span>
+          </label>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <canvas id="sim-canvas" aria-label="N-body gravitational simulation canvas"></canvas>
+
+        <!-- Left Launcher & Body Inspector -->
+        <aside class="hud-panel hud-left">
+          <section class="card">
+            <div class="card-header">
+              <h2>Canvas Tool</h2>
+              <div class="segmented" role="group" aria-label="Interaction mode">
+                <button id="mode-launch" class="seg-btn active" data-mode="launch">Slingshot</button>
+                <button id="mode-pan" class="seg-btn" data-mode="pan">Pan / Inspect</button>
+              </div>
+            </div>
+            <p class="hint">
+              Drag empty space to launch with a predicted orbit arc. <kbd>Shift</kbd>+Click spawns a circular orbit. Click any body to inspect.
+            </p>
+
+            <div class="template-row" id="template-row">
+              <button class="chip" data-template="asteroid">Asteroid</button>
+              <button class="chip active" data-template="planet">Planet</button>
+              <button class="chip" data-template="giant">Gas Giant</button>
+              <button class="chip" data-template="star">Star</button>
+            </div>
+
+            <div class="field-grid">
+              <label>
+                <span>Mass</span>
+                <input id="launch-mass" type="number" min="0.01" max="5000" step="0.5" value="2.5" />
+              </label>
+              <label>
+                <span>Radius</span>
+                <input id="launch-radius" type="number" min="2" max="30" step="0.5" value="6" />
+              </label>
+              <label>
+                <span>Color</span>
+                <input id="launch-color" type="color" value="#38bdf8" />
+              </label>
+            </div>
+          </section>
+
+          <section class="card" id="inspector-card">
+            <div class="card-header">
+              <h2>Body Telemetry</h2>
+              <span id="orbit-regime" class="badge badge-neutral">None Selected</span>
+            </div>
+            <div id="inspector-empty" class="empty-state">
+              Click any planet or star on the canvas to inspect its live Keplerian orbital elements.
+            </div>
+            <div id="inspector-body" class="inspector-body hidden">
+              <div class="inspector-title-row">
+                <span class="body-swatch" id="sel-swatch"></span>
+                <strong id="sel-name">—</strong>
+                <span class="mono muted" id="sel-mass">m = 0</span>
+              </div>
+              <dl class="kv-grid">
+                <div>
+                  <dt>Primary</dt>
+                  <dd id="sel-primary">—</dd>
+                </div>
+                <div>
+                  <dt>Distance r</dt>
+                  <dd id="sel-dist" class="mono">—</dd>
+                </div>
+                <div>
+                  <dt>Speed v</dt>
+                  <dd id="sel-speed" class="mono">—</dd>
+                </div>
+                <div>
+                  <dt>Escape vₑ</dt>
+                  <dd id="sel-vesc" class="mono">—</dd>
+                </div>
+                <div>
+                  <dt>Eccentricity e</dt>
+                  <dd id="sel-ecc" class="mono">—</dd>
+                </div>
+                <div>
+                  <dt>Semi-Major a</dt>
+                  <dd id="sel-sma" class="mono">—</dd>
+                </div>
+                <div>
+                  <dt>Periapsis rₚ</dt>
+                  <dd id="sel-peri" class="mono">—</dd>
+                </div>
+                <div>
+                  <dt>Apoapsis rₐ</dt>
+                  <dd id="sel-apo" class="mono">—</dd>
+                </div>
+              </dl>
+              <div class="btn-row">
+                <button id="btn-follow" class="btn btn-sm">Follow Camera</button>
+                <button id="btn-circularize" class="btn btn-sm" title="Snap velocity to circular orbit around primary">
+                  Circularize
+                </button>
+                <button id="btn-delete-body" class="btn btn-sm btn-danger">Delete</button>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <!-- Right Engine & Conservation Diagnostics -->
+        <aside class="hud-panel hud-right">
+          <section class="card">
+            <div class="card-header">
+              <h2>Physics Solver</h2>
+              <span id="sim-time" class="mono muted">t = 0.0</span>
+            </div>
+
+            <div class="solver-row">
+              <span class="label">Integrator</span>
+              <div class="segmented" role="group" aria-label="Numerical integrator">
+                <button id="int-verlet" class="seg-btn active" data-integrator="verlet">Verlet</button>
+                <button id="int-euler" class="seg-btn" data-integrator="euler">Euler</button>
+              </div>
+            </div>
+
+            <div class="toggle-grid">
+              <label class="toggle"><input id="opt-collisions" type="checkbox" checked /><span>Merge Collisions</span></label>
+              <label class="toggle"><input id="opt-trails" type="checkbox" checked /><span>Orbital Trails</span></label>
+              <label class="toggle"><input id="opt-velocity" type="checkbox" /><span>Velocity Vectors</span></label>
+              <label class="toggle"><input id="opt-force" type="checkbox" /><span>Gravity Vectors</span></label>
+              <label class="toggle"><input id="opt-grid" type="checkbox" checked /><span>Grid &amp; Barycenter</span></label>
+              <label class="toggle"><input id="opt-labels" type="checkbox" checked /><span>Body Labels</span></label>
+            </div>
+
+            <label class="slider-row">
+              <span>Gravity Constant G</span>
+              <input id="gravity-slider" type="range" min="0.2" max="2.5" step="0.05" value="1" />
+              <span id="gravity-value" class="mono">1.00</span>
+            </label>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2>Conservation Monitor</h2>
+              <span id="drift-pill" class="badge badge-ok mono">ΔE 0.000%</span>
+            </div>
+            <canvas id="energy-chart" class="energy-chart" aria-label="Energy conservation drift chart"></canvas>
+            <dl class="kv-grid">
+              <div>
+                <dt>Bodies</dt>
+                <dd id="diag-count" class="mono">0</dd>
+              </div>
+              <div>
+                <dt>Total Energy E</dt>
+                <dd id="diag-energy" class="mono">0</dd>
+              </div>
+              <div>
+                <dt>Kinetic K</dt>
+                <dd id="diag-kinetic" class="mono">0</dd>
+              </div>
+              <div>
+                <dt>Potential U</dt>
+                <dd id="diag-potential" class="mono">0</dd>
+              </div>
+              <div>
+                <dt>Ang. Mom. L</dt>
+                <dd id="diag-angmom" class="mono">0</dd>
+              </div>
+              <div>
+                <dt>Zoom</dt>
+                <dd id="diag-zoom" class="mono">1.00×</dd>
+              </div>
+            </dl>
+            <div class="btn-row">
+              <button id="btn-center" class="btn btn-sm">Recenter View</button>
+              <button id="btn-export" class="btn btn-sm">Export JSON</button>
+              <button id="btn-import" class="btn btn-sm">Import JSON</button>
+              <input id="import-file" type="file" accept="application/json,.json" hidden />
+            </div>
+          </section>
+
+          <div class="shortcut-bar mono">
+            <span><kbd>Space</kbd> Pause</span>
+            <span><kbd>R</kbd> Reset</span>
+            <span><kbd>V</kbd> Vel</span>
+            <span><kbd>F</kbd> Force</span>
+            <span><kbd>Wheel</kbd> Zoom</span>
+            <span><kbd>Right-Drag</kbd> Pan</span>
+          </div>
+        </aside>
+
+        <!-- Slingshot Live Floating Readout -->
+        <div id="launch-tooltip" class="launch-tooltip hidden mono"></div>
+      </main>
+    </div>
+
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>
